@@ -40,7 +40,7 @@
   #fsBtn svg{width:17px;height:17px;stroke:#CFDDD6;stroke-width:2;fill:none;}
 
   .bottom{position:absolute;left:0;right:0;
-    bottom:calc(env(safe-area-inset-bottom) + 20px);
+    bottom:calc(env(safe-area-inset-bottom) + 74px);
     text-align:center;pointer-events:none;transition:opacity .45s;z-index:5;}
   .hint{display:inline-block;font-size:12px;color:#9FB4C0;letter-spacing:.06em;
     border:1px solid rgba(96,190,186,.32);border-radius:999px;padding:7px 16px;
@@ -48,19 +48,25 @@
 
   .fade{opacity:0;}
 
-  /* 播完一次后出现的重播按钮 */
-  #replay{position:absolute;left:50%;top:50%;
-    transform:translate(-50%,-50%) scale(.94);
-    display:flex;align-items:center;gap:9px;
-    padding:12px 24px;border-radius:999px;
-    background:rgba(6,19,28,.74);border:1px solid rgba(96,190,186,.52);
-    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
-    color:#EAF2F6;font-size:13.5px;letter-spacing:.08em;
-    opacity:0;pointer-events:none;z-index:30;
-    transition:opacity .38s ease,transform .38s ease;}
-  #replay.show{opacity:1;pointer-events:auto;transform:translate(-50%,-50%) scale(1);}
-  #replay:active{transform:translate(-50%,-50%) scale(.95);}
-  #replay svg{width:15px;height:15px;stroke:#60BEBB;stroke-width:2.2;fill:none;}
+  /* 左下角控制条：重播 + 单次/循环切换 */
+  #ctrls{position:absolute;
+    left:calc(env(safe-area-inset-left) + 16px);
+    bottom:calc(env(safe-area-inset-bottom) + 16px);
+    display:flex;align-items:stretch;z-index:99;
+    background:rgba(6,19,28,.68);border:1px solid rgba(228,239,246,.24);
+    border-radius:10px;overflow:hidden;
+    backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);}
+  #ctrls button{display:flex;align-items:center;justify-content:center;
+    height:38px;padding:0 13px;background:transparent;border:0;cursor:pointer;
+    color:#CFDDD6;font-size:12.5px;letter-spacing:.06em;font-family:inherit;
+    transition:background .2s,color .2s;}
+  #ctrls button:active{background:rgba(96,190,186,.18);}
+  #replayBtn svg{width:15px;height:15px;stroke:#CFDDD6;stroke-width:2.2;fill:none;
+    transition:stroke .25s;}
+  #replayBtn.hot svg{stroke:#60BEBB;}
+  #replayBtn.hot{background:rgba(96,190,186,.15);}
+  #modeBtn{border-left:1px solid rgba(228,239,246,.18);min-width:56px;}
+  #modeBtn.on{color:#60BEBB;}
 </style>
 </head>
 <body>
@@ -82,9 +88,11 @@
     <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
   </div>
 
-  <div id="replay">
-    <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/></svg>
-    <span>重新播放</span>
+  <div id="ctrls">
+    <button id="replayBtn" title="重新播放">
+      <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/></svg>
+    </button>
+    <button id="modeBtn" title="切换单次 / 循环"><span id="modeText">单次</span></button>
   </div>
 
   <div id="closeBtn" title="退出">
@@ -100,7 +108,18 @@
   var closeBtn = document.getElementById('closeBtn');
   var fsBtn = document.getElementById('fsBtn');
   var inWeChat = /MicroMessenger/i.test(navigator.userAgent);
-  var replayBtn = document.getElementById('replay');
+  var replayBtn = document.getElementById('replayBtn');
+  var modeBtn = document.getElementById('modeBtn');
+  var modeText = document.getElementById('modeText');
+  var loopMode = false;
+
+  function applyMode(){
+    v.loop = loopMode;
+    modeText.textContent = loopMode ? '循环' : '单次';
+    modeBtn.classList.toggle('on', loopMode);
+    if (loopMode) { replayBtn.classList.remove('hot'); }
+  }
+  applyMode();
 
   function tryPlay(){
     v.muted = true;
@@ -114,26 +133,32 @@
 
   // 轻触画面：只解除静音，不主动进全屏（避免无路可退的横屏）
   document.body.addEventListener('click', function(ev){
-    if (ev.target.closest('#closeBtn') || ev.target.closest('#fsBtn') || ev.target.closest('#replay')) { return; }
+    if (ev.target.closest('#closeBtn') || ev.target.closest('#fsBtn') || ev.target.closest('#ctrls')) { return; }
     v.muted = false; v.volume = 1; v.play();
   });
 
-  // 只播一遍：播完停在末帧，亮出"重新播放"
+  // 单次模式：播完停在末帧，重播键点亮；循环模式：由 video.loop 自己无缝重播
   v.addEventListener('ended', function(){
-    replayBtn.classList.add('show');
+    if (!loopMode) { replayBtn.classList.add('hot'); }
   });
   v.addEventListener('play', function(){
-    replayBtn.classList.remove('show');
+    replayBtn.classList.remove('hot');
   });
   replayBtn.addEventListener('click', function(e){
     e.stopPropagation();
     e.preventDefault();
-    replayBtn.classList.remove('show');
+    replayBtn.classList.remove('hot');
     try { v.currentTime = 0; } catch(err) {}
     v.muted = false;
     v.play();
     top.classList.remove('fade');
     setTimeout(function(){ top.classList.add('fade'); }, 1600);
+  });
+  modeBtn.addEventListener('click', function(e){
+    e.stopPropagation();
+    e.preventDefault();
+    loopMode = !loopMode;
+    applyMode();
   });
 
   function isFull(){
