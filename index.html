@@ -47,12 +47,26 @@
     background:rgba(6,19,28,.55);}
 
   .fade{opacity:0;}
+
+  /* 播完一次后出现的重播按钮 */
+  #replay{position:absolute;left:50%;top:50%;
+    transform:translate(-50%,-50%) scale(.94);
+    display:flex;align-items:center;gap:9px;
+    padding:12px 24px;border-radius:999px;
+    background:rgba(6,19,28,.74);border:1px solid rgba(96,190,186,.52);
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    color:#EAF2F6;font-size:13.5px;letter-spacing:.08em;
+    opacity:0;pointer-events:none;z-index:30;
+    transition:opacity .38s ease,transform .38s ease;}
+  #replay.show{opacity:1;pointer-events:auto;transform:translate(-50%,-50%) scale(1);}
+  #replay:active{transform:translate(-50%,-50%) scale(.95);}
+  #replay svg{width:15px;height:15px;stroke:#60BEBB;stroke-width:2.2;fill:none;}
 </style>
 </head>
 <body>
 <div id="wrap">
   <video id="v" playsinline webkit-playsinline x5-playsinline
-         muted loop autoplay preload="auto"
+         muted autoplay preload="auto"
          src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/JzhCbwG6loGL0oxhbdMc0MBqnHe" referrerpolicy="no-referrer"></video>
 
   <div class="top" id="top">
@@ -68,6 +82,11 @@
     <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
   </div>
 
+  <div id="replay">
+    <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/></svg>
+    <span>重新播放</span>
+  </div>
+
   <div id="closeBtn" title="退出">
     <svg viewBox="0 0 24 24"><path d="M6 6 L18 18 M18 6 L6 18"/></svg>
   </div>
@@ -81,6 +100,7 @@
   var closeBtn = document.getElementById('closeBtn');
   var fsBtn = document.getElementById('fsBtn');
   var inWeChat = /MicroMessenger/i.test(navigator.userAgent);
+  var replayBtn = document.getElementById('replay');
 
   function tryPlay(){
     v.muted = true;
@@ -94,8 +114,26 @@
 
   // 轻触画面：只解除静音，不主动进全屏（避免无路可退的横屏）
   document.body.addEventListener('click', function(ev){
-    if (ev.target.closest('#closeBtn') || ev.target.closest('#fsBtn')) { return; }
+    if (ev.target.closest('#closeBtn') || ev.target.closest('#fsBtn') || ev.target.closest('#replay')) { return; }
     v.muted = false; v.volume = 1; v.play();
+  });
+
+  // 只播一遍：播完停在末帧，亮出"重新播放"
+  v.addEventListener('ended', function(){
+    replayBtn.classList.add('show');
+  });
+  v.addEventListener('play', function(){
+    replayBtn.classList.remove('show');
+  });
+  replayBtn.addEventListener('click', function(e){
+    e.stopPropagation();
+    e.preventDefault();
+    replayBtn.classList.remove('show');
+    try { v.currentTime = 0; } catch(err) {}
+    v.muted = false;
+    v.play();
+    top.classList.remove('fade');
+    setTimeout(function(){ top.classList.add('fade'); }, 1600);
   });
 
   function isFull(){
